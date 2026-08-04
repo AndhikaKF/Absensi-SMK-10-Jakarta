@@ -1,0 +1,1914 @@
+{
+  "c:/users/lenovo/.gemini/antigravity-ide/scratch/read_log.js": "const fs = require('fs');
+const path = require('path');
+
+const targetDir = 'd:\\\\andx';
+
+function getFiles(dir, files_ = []) {
+    const files = fs.readdirSync(dir);
+    for (const i in files) {
+        const name = path.join(dir, files[i]);
+        if (files[i] === 'node_modules' || files[i] === '.git' || files[i] === '.gradle' || files[i] === '.idea' || files[i] === 'build') {
+            continue;
+        }
+        try {
+            const stat = fs.statSync(name);
+            if (stat.isDirectory()) {
+                getFiles(name, files_);
+            } else {
+                files_.push({ path: name, mtime: stat.mtime });
+            }
+        } catch (e) {
+            // Ignore error
+        }
+    }
+    return files_;
+}
+
+try {
+    const allFiles = getFiles(targetDir);
+    allFiles.sort((a, b) => b.mtime - a.mtime);
+    
+    console.log('--- 20 Most Recently Modified Files ---');
+    allFiles.slice(0, 20).forEach(f => {
+        console.log(`${f.mtime.toISOString()} - ${f.path}`);
+    });
+} catch (err) {
+    console.error(err);
+}
+",
+  "d:/andx/clear_sessions.js": "const mysql = require('mysql2/promise');
+
+async function clearSessions() {
+    try {
+        const connection = await mysql.createConnection({
+            host: 'localhost',
+            user: 'root',
+            password: '',
+            database: 'absensi_db'
+        });
+
+        // Hapus semua data dari table sessions
+        const [result] = await connection.execute('DELETE FROM sessions');
+        console.log(`\
+=== CLEAR SESSIONS SUCCESS ===`);
+        console.log(`Berhasil menghapus ${result.affectedRows} sesi aktif dari database.`);
+        console.log(`Semua pengguna (Siswa & Guru/Admin) telah di-logout di sisi server.\
+`);
+        
+        await connection.end();
+    } catch (err) {
+        console.error('Gagal menghapus sesi:', err.message);
+    }
+}
+
+clearSessions().catch(console.error);
+",
+  "d:/andx/test_reset.js": ""const mysql = require('mysql2/promise');\
+const authService = require('./src/services/authService');\
+const studentRepository = require('./src/repositories/studentRepository');\
+\
+async function testReset() {\
+    console.log('=== INTEGRATION TEST: LOGOUT FACE RESET ===');\
+    \
+    const connection = await mysql.createConnection({\
+        host: 'localhost',\
+        user: 'root',\
+        password: '',\
+        database: 'absensi_db'\
+    });\
+\
+    // 1. Dapatkan info Andi Pratama\
+    let [rows] = await connection.execute(\\"SELECT id, name, face_registered FROM students WHERE name = 'Andi Pratama'\\");\
+    const andi = rows[0];\
+    if (!andi) {\
+        console.error('Andi Pratama tidak ditemukan.');\
+        await connection.end();\
+        return;\
+    }\
+\
+    console.log(`\\\
+1. State Awal Andi Pratama:`);\
+    console.log(`   Nama: ${andi.name}`);\
+    console.log(`   Wajah Terdaftar: ${andi.face_registered ? '✅ YA' : '❌ TIDAK'}`);\
+\
+    // Jika belum terdaftar, kita daftarkan dulu dummy datanya untuk pengujian\
+    if (!andi.face_registered) {\
+        console.log('   (Mendaftarkan wajah Andi Pratama terlebih dahulu untuk test)');\
+        await studentRepository.updateFaceEmbedding(andi.id, JSON.stringify(Array(128).fill(0.5)));\
+        const [reCheck] = await connection.execute(\\"SELECT face_registered FROM students WHERE id = ?\\", [andi.id]);\
+        console.log(`   State Wajah Baru: ${reCheck[0].face_registered ? '✅ YA' : '❌ TIDAK'}`);\
+    }\
+\
+    // 2. Buat Dummy Session Token untuk Andi agar bisa mensimulasikan logout\
+    console.log('\\\
+2. Membuat Sesi Login Palsu untuk Andi Pratama...');\
+    const token = authService.generateToken(andi.id, 'siswa');\
+    const expiredAt = new Date();\
+    expiredAt.setFullYear(expiredAt.getFullYear() + 1);\
+    \
+    const sessionRepo = require('./src/repositories/sessionRepository');\
+    await sessionRepo.create(andi.id, 'siswa', token, expiredAt);\
+    console.log('   Sesi berhasil dibuat.');\
+\
+    // 3. Panggil authService.logout(token)\
+  
+<truncated 1010 bytes>",
+  "c:/users/lenovo/.gemini/antigravity-ide/brain/9843c8a9-b847-459a-80b6-b804da5fe5d0/scratch/remove_bg.js": "const fs = require('fs');
+const PNG = require('pngjs').PNG;
+
+const inputPath = 'd:/andx/andx/assets/images/logo.png';
+const outputPath = 'd:/andx/andx/assets/images/logo.png';
+
+console.log('Reading logo image from:', inputPath);
+
+fs.createReadStream(inputPath)
+  .pipe(new PNG())
+  .on('parsed', function() {
+    console.log(`Image parsed successfully. Width: ${this.width}, Height: ${this.height}`);
+    let transparentCount = 0;
+
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        let idx = (this.width * y + x) << 2;
+
+        let r = this.data[idx];
+        let g = this.data[idx+1];
+        let b = this.data[idx+2];
+
+        // Match pixels that are extremely close to white
+        // Threshold: R, G, B all greater than 245
+        if (r > 245 && g > 245 && b > 245) {
+          this.data[idx] = 0;
+          this.data[idx+1] = 0;
+          this.data[idx+2] = 0;
+          this.data[idx+3] = 0; // Alpha channel = 0
+          transparentCount++;
+        }
+      }
+    }
+
+    console.log(`Made ${transparentCount} white pixels transparent.`);
+
+    this.pack()
+      .pipe(fs.createWriteStream(outputPath))
+      .on('finish', () => {
+        console.log('Image written successfully to:', outputPath);
+        process.exit(0);
+      })
+      .on('error', (err) => {
+        console.error('Error writing image:', err);
+        process.exit(1);
+      });
+  })
+  .on('error', (err) => {
+    console.error('Error parsing image:', err);
+    process.exit(1);
+  });
+",
+  "d:/andx/remove_bg.js": "const fs = require('fs');
+const PNG = require('pngjs').PNG;
+
+const inputPath = './andx/assets/images/logo.png';
+const outputPath = './andx/assets/images/logo.png';
+
+console.log('Reading logo image from:', inputPath);
+
+fs.createReadStream(inputPath)
+  .pipe(new PNG())
+  .on('parsed', function() {
+    console.log(`Image parsed successfully. Width: ${this.width}, Height: ${this.height}`);
+    let transparentCount = 0;
+
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        let idx = (this.width * y + x) << 2;
+
+        let r = this.data[idx];
+        let g = this.data[idx+1];
+        let b = this.data[idx+2];
+
+        // Match pixels that are extremely close to white
+        // Threshold: R, G, B all greater than 245
+        if (r > 245 && g > 245 && b > 245) {
+          this.data[idx] = 0;
+          this.data[idx+1] = 0;
+          this.data[idx+2] = 0;
+          this.data[idx+3] = 0; // Alpha channel = 0
+          transparentCount++;
+        }
+      }
+    }
+
+    console.log(`Made ${transparentCount} white pixels transparent.`);
+
+    this.pack()
+      .pipe(fs.createWriteStream(outputPath))
+      .on('finish', () => {
+        console.log('Image written successfully to:', outputPath);
+        process.exit(0);
+      })
+      .on('error', (err) => {
+        console.error('Error writing image:', err);
+        process.exit(1);
+      });
+  })
+  .on('error', (err) => {
+    console.error('Error parsing image:', err);
+    process.exit(1);
+  });
+",
+  "d:/andx/add_test_students.js": "const db = require('./src/database/db');
+const { v4: uuidv4 } = require('uuid');
+
+async function addStudents() {
+    console.log('=== ADDING TEST STUDENTS ===');
+
+    const students = [
+        {
+            name: 'Fajar Pratama',
+            class: 'XI-IPA-1',
+            attendance_number: 4,
+            nis: '20240006',
+            qr_code: 'QR-20240006-XYZ'
+        },
+        {
+            name: 'Gita Cahyani',
+            class: 'XI-IPA-1',
+            attendance_number: 5,
+            nis: '20240007',
+            qr_code: 'QR-20240007-XYZ'
+        }
+    ];
+
+    for (const student of students) {
+        // Cek apakah sudah ada
+        const [existing] = await db.pool.execute('SELECT id FROM students WHERE nis = ?', [student.nis]);
+        if (existing.length > 0) {
+            console.log(`Siswa dengan NIS ${student.nis} (${student.name}) sudah ada di database.`);
+            continue;
+        }
+
+        const id = uuidv4();
+        await db.pool.execute(
+            'INSERT INTO students (id, name, class, attendance_number, nis, qr_code) VALUES (?, ?, ?, ?, ?, ?)',
+            [id, student.name, student.class, student.attendance_number, student.nis, student.qr_code]
+        );
+        console.log(`✅ Siswa berhasil ditambahkan: ${student.name} (NIS: ${student.nis})`);
+    }
+
+    console.log('Selesai!');
+    process.exit(0);
+}
+
+addStudents().catch(err => {
+    console.error(err);
+    process.exit(1);
+});
+",
+  "d:/andx/add_students.js": ""'use strict';\
+const db = require('./src/database/db');\
+const { v4: uuidv4 } = require('uuid');\
+\
+async function addStudents() {\
+    console.log('=== ADDING STUDENTS TO DATABASE ===');\
+\
+    const student1 = {\
+        id: uuidv4(),\
+        name: 'Reza Mahendra',\
+        class: 'XI-RPL',\
+        attendance_number: 6,\
+        nis: '20240008',\
+        qr_code: 'QR-20240008-XYZ'\
+    };\
+\
+    const student2 = {\
+        id: uuidv4(),\
+        name: 'Siska Lestari',\
+        class: 'XI-RPL',\
+        attendance_number: 7,\
+        nis: '20240009',\
+        qr_code: 'QR-20240009-XYZ'\
+    };\
+\
+    try {\
+        // Insert student 1\
+        console.log(`Inserting ${student1.name} (${student1.class}, Absen: ${student1.attendance_number})...`);\
+        await db.pool.execute(\
+            'INSERT INTO students (id, name, class, attendance_number, nis, qr_code) VALUES (?, ?, ?, ?, ?, ?)',\
+            [student1.id, student1.name, student1.class, student1.attendance_number, student1.nis, student1.qr_code]\
+        );\
+        console.log(`Success: ${student1.name} inserted with ID: ${student1.id}`);\
+\
+        // Insert student 2\
+        console.log(`Inserting ${student2.name} (${student2.class}, Absen: ${student2.attendance_number})...`);\
+        await db.pool.execute(\
+            'INSERT INTO students (id, name, class, attendance_number, nis, qr_code) VALUES (?, ?, ?, ?, ?, ?)',\
+            [student2.id, student2.name, student2.class, student2.attendance_number, student2.nis, student2.qr_code]\
+        );\
+        console.log(`Success: ${student2.name} inserted with ID: ${student2.id}`);\
+\
+        console.log('\\\
+🎉 ALL STUDENTS INSERTED SUCCESSFULLY FOR TESTING!');\
+        \
+        // Print all current XI-RPL students to verify\
+        const [rows] = await db.pool.execute(\\"SELECT name, class, attendance_number, nis FROM students WHERE class = 'XI-RPL' ORDER BY attendance_number\\");\
+        console.log('\\\
+Current XI-RPL Students in Database:');\
+        console.table(rows);\
+\
+    } catch (err) 
+<truncated 229 bytes>",
+  "d:/andx/list_students.js": "'use strict';
+const db = require('./src/database/db');
+
+async function listStudents() {
+    try {
+        const [rows] = await db.pool.execute("SELECT id, name, class, attendance_number, nis FROM students ORDER BY class, attendance_number");
+        console.log('Current Students in Database:');
+        console.table(rows);
+    } catch (err) {
+        console.error(err);
+    } finally {
+        await db.pool.end();
+        process.exit(0);
+    }
+}
+
+listStudents().catch(err => {
+    console.error(err);
+    process.exit(1);
+});
+",
+  "d:/andx/test_face_attendance.js": ""const mysql = require('mysql2/promise');\
+const attendanceService = require('./src/services/attendanceService');\
+const studentRepository = require('./src/repositories/studentRepository');\
+\
+async function runFaceAttendanceTest() {\
+    console.log('=== INTEGRATION TEST: FACE ATTENDANCE SIMILARITY ===\\\
+');\
+\
+    const connection = await mysql.createConnection({\
+        host: 'localhost',\
+        user: 'root',\
+        password: '',\
+        database: 'absensi_db'\
+    });\
+\
+    // 1. Get info on Andi Pratama\
+    let [rows] = await connection.execute(\\"SELECT id, name, face_registered, face_embedding FROM students WHERE name = 'Andi Pratama'\\");\
+    const andi = rows[0];\
+    if (!andi) {\
+        console.error('Andi Pratama tidak ditemukan.');\
+        await connection.end();\
+        return;\
+    }\
+\
+    console.log(`1. Info Siswa (Awal):`);\
+    console.log(`   Nama: ${andi.name}`);\
+    \
+    // Clean up any existing attendance for today to prevent Conflict errors during the test\
+    const today = new Date().toISOString().slice(0, 10);\
+    await connection.execute(\\"DELETE FROM attendances WHERE student_id = ? AND date = ?\\", [andi.id, today]);\
+    await connection.execute(\\"DELETE FROM face_scan_logs WHERE student_id = ?\\", [andi.id]);\
+    console.log(`   Sesi absensi hari ini dibersihkan untuk testing.\\\
+`);\
+\
+    // 2. Register a face with our custom alternating pattern (biometricMode = success)\
+    // List.generate(128, (i) => (i % 2 == 0) ? 0.5 : -0.5) -> [0.5, -0.5, 0.5, -0.5, ...]\
+    const registeredEmbedding = [];\
+    for (let i = 0; i < 128; i++) {\
+        registeredEmbedding.push(i % 2 === 0 ? 0.5 : -0.5);\
+    }\
+    \
+    console.log(`2. Mendaftarkan Wajah Andi Pratama (Simulasi Registrasi)...`);\
+    await studentRepository.updateFaceEmbedding(andi.id, JSON.stringify(registeredEmbedding));\
+    console.log(`   Wajah Andi Pratama Terdaftar.\\\
+`);\
+\
+    // 3. Test Case A: Wajah Anda Sendiri (Cocok / biometricMode = match)\
+    // Sends the exact same pattern: List.generate(128, 
+<truncated 3152 bytes>",
+  "d:/andx/generate_missing_qrs.js": ""const mysql = require('mysql2/promise');\
+const QRCode = require('qrcode');\
+const fs = require('fs');\
+const path = require('path');\
+\
+async function fixAndGenerateQRs() {\
+    console.log('=== GENERATING MISSING QR CODES ===\\\
+');\
+\
+    const connection = await mysql.createConnection({\
+        host: 'localhost',\
+        user: 'root',\
+        password: '',\
+        database: 'absensi_db'\
+    });\
+\
+    // 1. Temukan siswa yang qr_code-nya NULL atau kosong\
+    const [missingStudents] = await connection.execute(\
+        \\"SELECT id, name, nis, qr_code FROM students WHERE qr_code IS NULL OR qr_code = ''\\"\
+    );\
+\
+    if (missingStudents.length > 0) {\
+        console.log(`Menemukan ${missingStudents.length} siswa yang belum memiliki data QR Code. Memperbarui database...`);\
+        for (const student of missingStudents) {\
+            const qrValue = `QR-${student.nis}`;\
+            await connection.execute(\
+                \\"UPDATE students SET qr_code = ? WHERE id = ?\\",\
+                [qrValue, student.id]\
+            );\
+            console.log(`   ✅ DB Update: ${student.name} (${student.nis}) -> ${qrValue}`);\
+        }\
+    } else {\
+        console.log('Semua siswa sudah memiliki data QR Code di database.');\
+    }\
+\
+    // 2. Buat folder 'qrcodes' jika belum ada\
+    const qrDir = path.join(__dirname, 'qrcodes');\
+    if (!fs.existsSync(qrDir)) {\
+        fs.mkdirSync(qrDir);\
+    }\
+\
+    // 3. Ambil semua data siswa untuk digenerate file PNG-nya\
+    const [allStudents] = await connection.execute('SELECT name, nis, qr_code FROM students');\
+    console.log(`\\\
+Memulai pembuatan file PNG QR Code untuk ${allStudents.length} siswa di folder: ${qrDir}...`);\
+\
+    for (const student of allStudents) {\
+        const fileName = `${student.nis}_${student.name.replace(/\\\\s+/g, '_')}.png`;\
+        const filePath = path.join(qrDir, fileName);\
+\
+        // Jika file sudah ada, lewati agar tidak membuang waktu, kecuali jika baru digenerate\
+        if (fs.existsSync(filePath)) {\
+            con
+<truncated 726 bytes>",
+  "d:/andx/andx/test/widget_test.dart": "import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('Simple initialization placeholder test', () {
+    expect(true, true);
+  });
+}
+",
+  "d:/andx/list_teachers.js": "'use strict';
+const db = require('./src/database/db');
+
+async function listTeachers() {
+    try {
+        const [rows] = await db.pool.execute("SELECT id, name, nip, role, password_hash FROM teachers");
+        console.log('Current Teachers in Database:');
+        console.table(rows);
+    } catch (err) {
+        console.error(err);
+    } finally {
+        await db.pool.end();
+        process.exit(0);
+    }
+}
+
+listTeachers().catch(err => {
+    console.error(err);
+    process.exit(1);
+});
+",
+  "d:/andx/clean_db.js": ""const db = require('./src/database/db');\
+const bcrypt = require('bcryptjs');\
+\
+async function cleanDatabase() {\
+    try {\
+        console.log('=== CLEANING DB QUOTE CHARACTERS & UPDATING PASSWORDS ===');\
+\
+        // 1. Clean quotes in teachers table\
+        console.log('Cleaning quotes in teachers...');\
+        await db.pool.execute(`\
+            UPDATE teachers SET \
+                id = TRIM(BOTH \\"'\\" FROM id),\
+                name = TRIM(BOTH \\"'\\" FROM name),\
+                nip = TRIM(BOTH \\"'\\" FROM nip),\
+                role = TRIM(BOTH \\"'\\" FROM role),\
+                password_hash = TRIM(BOTH \\"'\\" FROM password_hash)\
+        `);\
+\
+        // 2. Clean quotes in students table\
+        console.log('Cleaning quotes in students...');\
+        await db.pool.execute(`\
+            UPDATE students SET \
+                id = TRIM(BOTH \\"'\\" FROM id),\
+                name = TRIM(BOTH \\"'\\" FROM name),\
+                class = TRIM(BOTH \\"'\\" FROM class),\
+                nis = TRIM(BOTH \\"'\\" FROM nis),\
+                role = TRIM(BOTH \\"'\\" FROM role),\
+                qr_code = TRIM(BOTH \\"'\\" FROM qr_code)\
+        `);\
+\
+        // 3. Update/Re-hash teacher passwords to remove any hash mismatch\
+        console.log('Re-hashing teacher and admin passwords...');\
+        const adminHash = await bcrypt.hash('admin123', 10);\
+        const guruHash = await bcrypt.hash('guru123', 10);\
+\
+        // Update Super Admin\
+        const [adminRes] = await db.pool.execute(\
+            `UPDATE teachers SET password_hash = ? WHERE nip = ?`,\
+            [adminHash, '123456789']\
+        );\
+        console.log(`Admin update result: ${adminRes.affectedRows} row(s) updated.`);\
+\
+        // Update Guru Budi\
+        const [guru1Res] = await db.pool.execute(\
+            `UPDATE teachers SET password_hash = ? WHERE nip = ?`,\
+            [guruHash, '19850101']\
+        );\
+        console.log(`Guru Budi update result: ${guru1Res.affectedRows} row(s) updated.`);\
+\
+        // Update Guru Siti\
+        co
+<truncated 504 bytes>",
+  "d:/andx/check_quotes.js": "const db = require('./src/database/db');
+
+async function test() {
+  const [rows] = await db.pool.execute("SELECT id, name, nip, role FROM teachers LIMIT 1");
+  console.log('NIP:', rows[0].nip);
+  console.log('Length:', rows[0].nip.length);
+  console.log('Char code 0:', rows[0].nip.charCodeAt(0));
+  
+  const [students] = await db.pool.execute("SELECT name, nis FROM students LIMIT 1");
+  console.log('Student NIS:', students[0].nis);
+  console.log('Length:', students[0].nis.length);
+  console.log('Char code 0:', students[0].nis.charCodeAt(0));
+  
+  db.pool.end();
+}
+test();
+",
+  "d:/andx/check_raw_teachers.js": "const db = require('./src/database/db');
+
+async function test() {
+  const [rows] = await db.pool.execute("SELECT id, name, nip, role, password_hash FROM teachers");
+  for (const row of rows) {
+    console.log(JSON.stringify(row));
+  }
+  db.pool.end();
+}
+test();
+",
+  "d:/andx/test_db.js": "const mysql = require('mysql2/promise');
+const config = require('./src/config/config');
+
+async function test() {
+    try {
+        const connection = await mysql.createConnection(config.db.connectionString);
+        console.log('Database connection successful!');
+        await connection.end();
+    } catch (e) {
+        console.error('Database connection failed:', e.message);
+    }
+}
+test();",
+  "d:/andx/src/models/face-api/readme.md": "// src/models/face-api/README.md
+# Face API Models
+
+This directory should contain the pretrained models required by `@vladmandic/face-api`.
+
+Download the following files from the official repository and place them here:
+- `face_detection_model-weights_manifest.json`
+- `face_detection_model.weights.bin`
+- `face_landmark_68_model-weights_manifest.json`
+- `face_landmark_68_model.weights.bin`
+- `face_recognition_model-weights_manifest.json`
+- `face_recognition_model.weights.bin`
+
+You can obtain them via:
+```bash
+mkdir -p src/models/face-api && cd src/models/face-api
+wget https://github.com/vladmandic/face-api-models/raw/master/face_detection_model-weights_manifest.json
+wget https://github.com/vladmandic/face-api-models/raw/master/face_detection_model.weights.bin
+# repeat for the other models
+```
+
+These files are ~10 MB total. They are required for the server‑side face‑recognition pipeline.
+",
+  "d:/andx/src/services/facerecognitionservice.js": "// src/services/faceRecognitionService.js
+// This service loads Face API models (once) and provides a function to extract a face embedding
+// from an uploaded image file. It uses the @vladmandic/face-api library together with
+// canvas for image loading in a Node environment.
+
+const path = require('path');
+const canvas = require('canvas');
+const faceapi = require('@vladmandic/face-api');
+
+// Monkey patch faceapi to use canvas in Node environment
+const { Canvas, Image, ImageData } = canvas;
+faceapi.env.monkeyPatch({ Canvas, Image, ImageData });
+
+let modelsLoaded = false;
+
+async function loadModels() {
+  if (modelsLoaded) return;
+  // Assuming the models are stored under <project_root>/models/face-api
+  const modelPath = path.join(__dirname, '../../models/face-api');
+  await faceapi.nets.ssdMobilenetv1.loadFromDisk(modelPath);
+  await faceapi.nets.faceLandmark68Net.loadFromDisk(modelPath);
+  await faceapi.nets.faceRecognitionNet.loadFromDisk(modelPath);
+  modelsLoaded = true;
+}
+
+/**
+ * Extracts a 128‑dimensional face embedding from the given image file.
+ * Returns an array of numbers (float) or null if no face is detected.
+ * @param {string} filePath Absolute path to the uploaded image.
+ */
+async function getEmbeddingFromFile(filePath) {
+  await loadModels();
+  try {
+    const img = await canvas.loadImage(filePath);
+    const detection = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
+    if (!detection) return null;
+    // detection.descriptor is a Float32Array of length 128
+    return Array.from(detection.descriptor);
+  } catch (err) {
+    console.error('FaceRecognitionService error:', err);
+    return null;
+  }
+}
+
+module.exports = {
+  getEmbeddingFromFile,
+};
+",
+  "d:/andx/package.json": "{
+  "name": "absensi-backend",
+  "version": "1.0.0",
+  "description": "Backend REST API Sistem Absensi Sekolah",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "migrate": "node src/database/migrate.js",
+    "seed": "node src/database/seed.js"
+  },
+  "keywords": [
+    "absensi",
+    "sekolah",
+    "face-scan",
+    "qr"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vladmandic/face-api": "^1.7.15",
+    "@tensorflow/tfjs-node": "^4.3.0",
+    "bcryptjs": "^3.0.3",
+    "@tensorflow/tfjs-node": "^4.3.0",
+    "cors": "^2.8.6",
+    "dayjs": "^1.11.19",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "joi": "^18.0.2",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.1.1",
+    "mysql2": "^3.18.0",
+    "node-cron": "^4.2.1",
+    "qrcode": "^1.5.4",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}",
+  "d:/andx/node_modules/@tensorflow/tfjs-node/index.js": "module.exports = require('@tensorflow/tfjs');",
+  "d:/andx/node_modules/@tensorflow/tfjs-node/package.json": "{
+  "name": "@tensorflow/tfjs-node",
+  "version": "4.22.0",
+  "main": "index.js"
+}",
+  "d:/andx/nodemon.json": "{
+  "watch": ["src"],
+  "ext": "js,json",
+  "ignore": ["andx/*", "node_modules/*"]
+}",
+  "d:/andx/lihat_siswa.js": "const db = require('./src/database/db');
+
+async function lihatSiswa() {
+    try {
+        console.log('Mengambil data siswa dari database...\
+');
+        const result = await db.query('SELECT * FROM students');
+        const rows = result.rows;
+        
+        if (rows.length === 0) {
+            console.log('Tidak ada data siswa ditemukan.');
+        } else {
+            console.table(rows.map(s => ({
+                id: s.id,
+                nis: s.nis,
+                name: s.name,
+                class: s.class,
+                attendance_number: s.attendance_number,
+                face_registered: s.face_registered ? 'Yes' : 'No'
+            })));
+        }
+    } catch (err) {
+        console.error('Error:', err.message);
+    } finally {
+        process.exit(0);
+    }
+}
+
+lihatSiswa();",
+  "d:/andx/reset_siswa.js": ""/**\
+ * reset_siswa.js\
+ * \
+ * Script untuk mereset semua data siswa ke kondisi \\"belum pernah login\\":\
+ * 1. face_registered → 0\
+ * 2. face_embedding  → NULL\
+ * 3. Hapus semua sesi (sessions)\
+ * 4. Hapus semua riwayat absensi (attendance)\
+ * 5. Hapus semua log face scan (face_scan_logs)\
+ * 6. Hapus semua pengajuan izin (leave_requests)\
+ */\
+\
+const db = require('./src/database/db');\
+\
+async function resetSiswa() {\
+    console.log('='.repeat(50));\
+    console.log('🔄 RESET SISWA - Mengembalikan ke kondisi awal');\
+    console.log('='.repeat(50));\
+\
+    try {\
+        // 1. Reset face_registered dan face_embedding\
+        const resetFace = await db.query(\
+            'UPDATE students SET face_registered = 0, face_embedding = NULL'\
+        );\
+        console.log(`\\\
+✅ [1/5] Reset face_registered & face_embedding untuk semua siswa`);\
+\
+        // 2. Hapus semua sessions\
+        await db.query('DELETE FROM sessions');\
+        console.log('✅ [2/5] Hapus semua sesi (sessions) → token lama tidak valid lagi');\
+\
+        // 3. Hapus semua attendance\
+        await db.query('DELETE FROM attendance');\
+        console.log('✅ [3/5] Hapus semua riwayat absensi (attendance)');\
+\
+        // 4. Hapus semua face_scan_logs\
+        await db.query('DELETE FROM face_scan_logs');\
+        console.log('✅ [4/5] Hapus semua log face scan (face_scan_logs)');\
+\
+        // 5. Hapus semua leave_requests\
+        await db.query('DELETE FROM leave_requests');\
+        console.log('✅ [5/5] Hapus semua pengajuan izin (leave_requests)');\
+\
+        // Tampilkan hasil akhir\
+        console.log('\\\
+' + '='.repeat(50));\
+        console.log('📋 Data siswa setelah reset:');\
+        console.log('='.repeat(50));\
+\
+        const result = await db.query('SELECT id, name, nis, class, attendance_number, face_registered, face_embedding FROM students');\
+        console.table(result.rows.map(s => ({\
+            name: s.name,\
+            nis: s.nis,\
+            class: s.class,\
+            no_absen: s.attendan
+<truncated 551 bytes>",
+  "d:/andx/start.bat": ""@echo off\
+chcp 65001 >nul\
+title ANDX - Start Development\
+color 0A\
+\
+echo.\
+echo ==================================================\
+echo   ANDX - Menjalankan Backend + Flutter (HP via USB)\
+echo ==================================================\
+echo.\
+\
+:: Path ke ADB\
+set \\"ADB_PATH=C:\\\\Users\\\\LENOVO\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe\\"\
+\
+:: 1. Cek apakah ADB tersedia\
+echo [1/5] Mengecek ADB...\
+if not exist \\"%ADB_PATH%\\" (\
+    echo [ERROR] ADB tidak ditemukan di %ADB_PATH%\
+    echo         Install Android SDK Platform-Tools terlebih dahulu.\
+    pause\
+    exit /b 1\
+)\
+echo [OK] ADB ditemukan.\
+\
+:: 2. Cek apakah HP terhubung\
+echo.\
+echo [2/5] Mengecek perangkat Android...\
+\\"%ADB_PATH%\\" devices -l 2>nul | findstr /C:\\"device \\" >nul\
+if errorlevel 1 (\
+    echo.\
+    echo [WARNING] Tidak ada perangkat Android yang terdeteksi!\
+    echo.\
+    echo    Pastikan:\
+    echo    1. USB Debugging sudah diaktifkan di HP\
+    echo    2. Kabel USB data terhubung (bukan hanya charger)\
+    echo    3. HP sudah mengizinkan \\"Allow USB debugging\\"\
+    echo.\
+    echo    Tekan tombol apapun setelah HP terhubung...\
+    pause >nul\
+    \\"%ADB_PATH%\\" devices -l 2>nul | findstr /C:\\"device \\" >nul\
+    if errorlevel 1 (\
+        echo [ERROR] HP masih tidak terdeteksi. Silakan perbaiki koneksi USB.\
+        pause\
+        exit /b 1\
+    )\
+)\
+echo [OK] Perangkat Android terdeteksi:\
+\\"%ADB_PATH%\\" devices -l\
+\
+:: 3. Jalankan adb reverse\
+echo.\
+echo [3/5] Menjalankan adb reverse tcp:3000 tcp:3000 ...\
+\\"%ADB_PATH%\\" reverse tcp:3000 tcp:3000\
+if errorlevel 1 (\
+    echo [ERROR] Gagal menjalankan adb reverse.\
+    pause\
+    exit /b 1\
+)\
+echo [OK] adb reverse berhasil! HP sekarang bisa akses localhost:3000\
+\
+:: 4. Jalankan backend di window terpisah\
+echo.\
+echo [4/5] Menjalankan backend (npm run dev)...\
+start \\"ANDX Backend\\" cmd /k \\"cd /d D:\\\\andx && npm run dev\\"\
+\
+:: Tunggu backend siap\
+echo    Menunggu backend siap (5 detik)...\
+timeout /t 5 /nobreak >nul\
+\
+:: 5. Jalankan Flutter d
+<truncated 321 bytes>",
+  "d:/andx/test_login.js": "const http = require('http');
+
+const body = JSON.stringify({
+  name: "Andhika",
+  class: "XI-RPL",
+  attendance_number: 5,
+  nis: "20300005"
+});
+
+const options = {
+  hostname: 'localhost',
+  port: 3000,
+  path: '/api/auth/login',
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Content-Length': Buffer.byteLength(body)
+  }
+};
+
+const req = http.request(options, (res) => {
+  let data = '';
+  res.on('data', (chunk) => data += chunk);
+  res.on('end', () => {
+    console.log('Status:', res.statusCode);
+    console.log('Response:', data);
+    process.exit(0);
+  });
+});
+
+req.on('error', (e) => {
+  console.error('Error:', e.message);
+  process.exit(1);
+});
+
+req.write(body);
+req.end();
+",
+  "d:/andx/download_models.js": "const fs = require('fs');
+const path = require('path');
+
+const srcDir = path.join(__dirname, 'node_modules', '@vladmandic', 'face-api', 'model');
+const destDir = path.join(__dirname, 'src', 'models', 'face-api');
+
+console.log('==================================================');
+const targetFiles = [
+  'ssd_mobilenetv1_model-weights_manifest.json',
+  'ssd_mobilenetv1_model.bin',
+  'face_landmark_68_model-weights_manifest.json',
+  'face_landmark_68_model.bin',
+  'face_recognition_model-weights_manifest.json',
+  'face_recognition_model.bin'
+];
+
+async function run() {
+  console.log('🔄 MENYIAPKAN MODEL FACE-API SECARA OFFLINE...');
+  console.log(`Sumber: ${srcDir}`);
+  console.log(`Tujuan: ${destDir}`);
+  console.log('==================================================\
+');
+
+  if (!fs.existsSync(srcDir)) {
+    console.error('❌ Error: Folder node_modules/@vladmandic/face-api/model tidak ditemukan!');
+    console.error('   Silakan jalankan "npm install" terlebih dahulu.');
+    process.exit(1);
+  }
+
+  if (!fs.existsSync(destDir)) {
+    fs.mkdirSync(destDir, { recursive: true });
+  }
+
+  try {
+    for (const file of targetFiles) {
+      const srcFile = path.join(srcDir, file);
+      const destFile = path.join(destDir, file);
+
+      if (fs.existsSync(srcFile)) {
+        fs.copyFileSync(srcFile, destFile);
+        const size = fs.statSync(destFile).size;
+        console.log(`✅ Berhasil menyalin ${file} (${(size / 1024 / 1024).toFixed(2)} MB)`);
+      } else {
+        console.warn(`⚠️ Warning: File ${file} tidak ditemukan di folder sumber.`);
+      }
+    }
+    console.log('\
+🎉 Selesai! Semua model AI wajah siap digunakan offline.');
+  } catch (err) {
+    console.error(`❌ Gagal menyalin model: ${err.message}`);
+  }
+}
+
+run();
+",
+  "d:/andx/src/database/db.js": "'use strict';
+const admin = require('firebase-admin');
+const fs = require('fs');
+const path = require('path');
+const config = require('../config/config');
+
+// Initialize Firebase Admin
+const credPath = path.resolve(config.firebase.credentialsPath);
+if (fs.existsSync(credPath)) {
+    // Set GOOGLE_APPLICATION_CREDENTIALS so the underlying gRPC/google-auth-library
+    // can also find credentials (required for Firestore transport layer)
+    process.env.GOOGLE_APPLICATION_CREDENTIALS = credPath;
+
+    const serviceAccount = require(credPath);
+    admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount)
+    });
+    console.log('Firebase Admin initialized with service account.');
+} else {
+    console.log('Firebase credentials file not found, initializing with project ID...');
+    admin.initializeApp({
+        projectId: 'andx-68e53'
+    });
+}
+
+const firestore = admin.firestore();
+
+module.exports = {
+    firestore,
+    admin,
+};
+",
+  "d:/andx/src/repositories/studentrepository.js": ""'use strict';\
+const { firestore } = require('../database/db');\
+const { v4: uuidv4 } = require('uuid');\
+\
+function mapDoc(doc) {\
+    if (!doc.exists) return null;\
+    const data = doc.data();\
+    for (const key in data) {\
+        if (data[key] && typeof data[key].toDate === 'function') {\
+            data[key] = data[key].toDate();\
+        }\
+    }\
+    return { id: doc.id, ...data };\
+}\
+\
+const studentRepository = {\
+    async findByLoginCredentials(name, className, attendanceNumber, nis) {\
+        const snapshot = await firestore.collection('students')\
+            .where('name', '==', name)\
+            .where('class', '==', className)\
+            .where('attendance_number', '==', parseInt(attendanceNumber, 10))\
+            .where('nis', '==', nis)\
+            .limit(1)\
+            .get();\
+\
+        if (snapshot.empty) return null;\
+        return mapDoc(snapshot.docs[0]);\
+    },\
+\
+    async findById(id) {\
+        const doc = await firestore.collection('students').doc(id).get();\
+        return mapDoc(doc);\
+    },\
+\
+    async findByNis(nis) {\
+        const snapshot = await firestore.collection('students')\
+            .where('nis', '==', nis)\
+            .limit(1)\
+            .get();\
+\
+        if (snapshot.empty) return null;\
+        return mapDoc(snapshot.docs[0]);\
+    },\
+\
+    async findAll(filters = {}) {\
+        let query = firestore.collection('students');\
+\
+        if (filters.class) {\
+            query = query.where('class', '>=', filters.class)\
+                         .where('class', '<=', filters.class + '\\\\uf8ff');\
+        }\
+\
+        const snapshot = await query.get();\
+        const students = [];\
+        snapshot.forEach(doc => {\
+            const mapped = mapDoc(doc);\
+            if (mapped) students.push(mapped);\
+        });\
+\
+        // Client-side sort to match: ORDER BY class ASC, attendance_number ASC\
+        students.sort((a, b) => {\
+            const classCompare = (a.class || '').localeCompare(b.class || '');\
+            if (classCompare !== 0) re
+<truncated 1999 bytes>",
+  "d:/andx/src/repositories/teacherrepository.js": "'use strict';
+const { firestore } = require('../database/db');
+const { v4: uuidv4 } = require('uuid');
+
+function mapDoc(doc) {
+    if (!doc.exists) return null;
+    const data = doc.data();
+    for (const key in data) {
+        if (data[key] && typeof data[key].toDate === 'function') {
+            data[key] = data[key].toDate();
+        }
+    }
+    return { id: doc.id, ...data };
+}
+
+const teacherRepository = {
+    async findByNip(nip) {
+        const snapshot = await firestore.collection('teachers')
+            .where('nip', '==', nip)
+            .limit(1)
+            .get();
+
+        if (snapshot.empty) return null;
+        return mapDoc(snapshot.docs[0]);
+    },
+
+    async findById(id) {
+        const doc = await firestore.collection('teachers').doc(id).get();
+        return mapDoc(doc);
+    },
+
+    async create(data) {
+        const id = uuidv4();
+        const teacherData = {
+            name: data.name,
+            nip: data.nip || null,
+            class_assigned: data.class_assigned || null,
+            role: data.role || 'guru',
+            password_hash: data.password_hash,
+            created_at: new Date()
+        };
+        await firestore.collection('teachers').doc(id).set(teacherData);
+        return { id, ...teacherData };
+    },
+
+    async update(id, data) {
+        await firestore.collection('teachers').doc(id).update({
+            name: data.name,
+            nip: data.nip || null,
+            class_assigned: data.class_assigned || null
+        });
+        return this.findById(id);
+    },
+
+    async delete(id) {
+        await firestore.collection('teachers').doc(id).delete();
+        return true;
+    }
+};
+
+module.exports = teacherRepository;
+",
+  "d:/andx/src/repositories/sessionrepository.js": "'use strict';
+const { firestore } = require('../database/db');
+const { v4: uuidv4 } = require('uuid');
+
+function mapDoc(doc) {
+    if (!doc.exists) return null;
+    const data = doc.data();
+    for (const key in data) {
+        if (data[key] && typeof data[key].toDate === 'function') {
+            data[key] = data[key].toDate();
+        }
+    }
+    return { id: doc.id, ...data };
+}
+
+const sessionRepository = {
+    async create(userId, userType, token, expiredAt) {
+        const id = uuidv4();
+        const sessionData = {
+            user_id: userId,
+            user_type: userType,
+            token,
+            expired_at: expiredAt instanceof Date ? expiredAt : new Date(expiredAt),
+            created_at: new Date()
+        };
+        await firestore.collection('sessions').doc(id).set(sessionData);
+        return { id, ...sessionData };
+    },
+
+    async findByToken(token) {
+        const snapshot = await firestore.collection('sessions')
+            .where('token', '==', token)
+            .limit(1)
+            .get();
+
+        if (snapshot.empty) return null;
+        return mapDoc(snapshot.docs[0]);
+    },
+
+    async deleteByToken(token) {
+        const snapshot = await firestore.collection('sessions')
+            .where('token', '==', token)
+            .get();
+
+        const batch = firestore.batch();
+        snapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+        await batch.commit();
+        return true;
+    },
+
+    async deleteByUserId(userId) {
+        const snapshot = await firestore.collection('sessions')
+            .where('user_id', '==', userId)
+            .get();
+
+        const batch = firestore.batch();
+        snapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+        await batch.commit();
+        return true;
+    }
+};
+
+module.exports = sessionRepository;
+",
+  "d:/andx/src/repositories/leaverequestrepository.js": ""'use strict';\
+const { firestore } = require('../database/db');\
+const { v4: uuidv4 } = require('uuid');\
+\
+function mapDoc(doc) {\
+    if (!doc.exists) return null;\
+    const data = doc.data();\
+    for (const key in data) {\
+        if (data[key] && typeof data[key].toDate === 'function') {\
+            data[key] = data[key].toDate();\
+        }\
+    }\
+    return { id: doc.id, ...data };\
+}\
+\
+const leaveRequestRepository = {\
+    async create(data) {\
+        const id = uuidv4();\
+        const leaveData = {\
+            student_id: data.student_id,\
+            date: data.date, // format YYYY-MM-DD\
+            type: data.type,\
+            reason: data.reason,\
+            proof_url: data.proof_url || null,\
+            status: 'pending',\
+            created_at: new Date()\
+        };\
+        await firestore.collection('leave_requests').doc(id).set(leaveData);\
+        return { id, ...leaveData };\
+    },\
+\
+    async findById(id) {\
+        const doc = await firestore.collection('leave_requests').doc(id).get();\
+        return mapDoc(doc);\
+    },\
+\
+    async findByStudent(student_id) {\
+        const snapshot = await firestore.collection('leave_requests')\
+            .where('student_id', '==', student_id)\
+            .get();\
+\
+        const requests = [];\
+        snapshot.forEach(doc => {\
+            const mapped = mapDoc(doc);\
+            if (mapped) requests.push(mapped);\
+        });\
+\
+        // Sort by date DESC\
+        requests.sort((a, b) => (b.date || '').localeCompare(a.date || ''));\
+        return requests;\
+    },\
+\
+    async findPendingByClass(className = null) {\
+        // 1. Get all pending leave requests\
+        const snapshot = await firestore.collection('leave_requests')\
+            .where('status', '==', 'pending')\
+            .get();\
+\
+        const requests = [];\
+        snapshot.forEach(doc => {\
+            const mapped = mapDoc(doc);\
+            if (mapped) requests.push(mapped);\
+        });\
+\
+        // 2. Fetch student details for each request and filter by
+<truncated 1336 bytes>",
+  "d:/andx/src/repositories/attendancerepository.js": ""'use strict';\
+const { firestore } = require('../database/db');\
+const { v4: uuidv4 } = require('uuid');\
+const dayjs = require('dayjs');\
+const utc = require('dayjs/plugin/utc');\
+const timezone = require('dayjs/plugin/timezone');\
+\
+dayjs.extend(utc);\
+dayjs.extend(timezone);\
+\
+function mapDoc(doc) {\
+    if (!doc.exists) return null;\
+    const data = doc.data();\
+    for (const key in data) {\
+        if (data[key] && typeof data[key].toDate === 'function') {\
+            data[key] = data[key].toDate();\
+        }\
+    }\
+    return { id: doc.id, ...data };\
+}\
+\
+const attendanceRepository = {\
+  async create(data) {\
+    const id = uuidv4();\
+    const attendanceData = {\
+      student_id: data.student_id || null,\
+      date: data.date || null, // YYYY-MM-DD\
+      check_in_time: data.check_in_time ? new Date(data.check_in_time) : null,\
+      method: data.method || null,\
+      status: data.status || null,\
+      late_status: data.late_status || null,\
+      face_match_score: data.face_match_score === undefined ? null : data.face_match_score,\
+      face_fail_reason: data.face_fail_reason || null,\
+      latitude: data.latitude === undefined ? null : data.latitude,\
+      longitude: data.longitude === undefined ? null : data.longitude,\
+      note: data.note || null,\
+      created_at: new Date()\
+    };\
+    await firestore.collection('attendance').doc(id).set(attendanceData);\
+    return { id, ...attendanceData };\
+  },\
+\
+  async findByStudentAndDate(student_id, date) {\
+    const snapshot = await firestore.collection('attendance')\
+      .where('student_id', '==', student_id)\
+      .where('date', '==', date)\
+      .limit(1)\
+      .get();\
+\
+    if (snapshot.empty) return null;\
+    return mapDoc(snapshot.docs[0]);\
+  },\
+\
+  async findByStudent(student_id) {\
+    const snapshot = await firestore.collection('attendance')\
+      .where('student_id', '==', student_id)\
+      .get();\
+\
+    const list = [];\
+    snapshot.forEach(doc => {\
+      const mapped = mapDoc(doc);\
+      if (mapped) list.push(
+<truncated 5882 bytes>",
+  "d:/andx/migrate_to_firebase.js": ""'use strict';
+require('./src/win-tf-helper');\
+/**\
+ * migrate_to_firebase.js\
+ * \
+ * Script untuk memigrasikan semua data dari database MySQL lokal ke Firebase Firestore.\
+ * Membaca data dari tabel MySQL: students, teachers, attendance, leave_requests, face_scan_logs, sessions\
+ * Dan mengunggahnya ke Firestore collections yang bersangkutan.\
+ */\
+\
+const mysql = require('mysql2/promise');\
+const { firestore } = require('./src/database/db');\
+const config = require('./src/config/config');\
+\
+async function migrate() {\
+    console.log('==================================================');\
+    console.log('🚀 MEMULAI MIGRASI DATA DARI MYSQL KE FIRESTORE...');\
+    console.log('==================================================\\\
+');\
+\
+    if (!config.db.connectionString) {\
+        console.error('❌ Error: DATABASE_URL tidak ditemukan di .env!');\
+        process.exit(1);\
+    }\
+\
+    let connection;\
+    try {\
+        connection = await mysql.createConnection(config.db.connectionString);\
+        console.log('✅ Berhasil terhubung ke database MySQL.');\
+    } catch (err) {\
+        console.error('❌ Gagal terhubung ke MySQL:', err.message);\
+        process.exit(1);\
+    }\
+\
+    try {\
+        // --- 1. MIGRASI STUDENTS ---\
+        console.log('\\\
+👤 Memulai migrasi data siswa (students)...');\
+        const [students] = await connection.execute('SELECT * FROM students');\
+        console.log(`   Ditemukan ${students.length} siswa di MySQL.`);\
+\
+        for (const s of students) {\
+            let embedding = null;\
+            if (s.face_embedding) {\
+                try {\
+                    embedding = JSON.parse(s.face_embedding);\
+                } catch (e) {\
+                    embedding = s.face_embedding;\
+                }\
+            }\
+\
+            const docData = {\
+                name: s.name,\
+                class: s.class,\
+                attendance_number: parseInt(s.attendance_number, 10),\
+                nis: s.nis,\
+                role: s.role || 'siswa',\
+                face_embedding: embedding,
+<truncated 6220 bytes>",
+  "d:/andx/src/win-tf-helper.js": "'use strict';
+const path = require('path');
+const fs = require('fs');
+
+if (process.platform === 'win32') {
+    const dllPath = path.resolve(__dirname, '../node_modules/@tensorflow/tfjs-node/deps/lib');
+    if (fs.existsSync(dllPath)) {
+        if (process.addDllDirectory) {
+            try {
+                process.addDllDirectory(dllPath);
+            } catch (e) {
+                // Ignore if not supported or fails
+            }
+        }
+        process.env.PATH = dllPath + ';' + process.env.PATH;
+        console.log('Processed Windows TensorFlow DLL paths.');
+    }
+}
+",
+  "d:/andx/debug_cred.js": "'use strict';
+require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
+const credPath = path.resolve(process.env.FIREBASE_CREDENTIALS_PATH || './firebase-service-account.json');
+console.log('credPath:', credPath);
+console.log('exists:', fs.existsSync(credPath));
+if (fs.existsSync(credPath)) {
+    process.env.GOOGLE_APPLICATION_CREDENTIALS = credPath;
+}
+console.log('GOOGLE_APPLICATION_CREDENTIALS:', process.env.GOOGLE_APPLICATION_CREDENTIALS);
+
+// Now require db.js like app.js would
+const { firestore } = require('./src/database/db');
+console.log('Firestore instance obtained');
+console.log('GOOGLE_APPLICATION_CREDENTIALS after db load:', process.env.GOOGLE_APPLICATION_CREDENTIALS);
+
+// Try a query
+firestore.collection('students').limit(1).get()
+    .then(s => { console.log('SUCCESS:', s.size); process.exit(0) })
+    .catch(e => { console.log('ERROR:', e.code, e.message.substring(0, 300)); process.exit(1) });
+",
+  "d:/andx/test_upload.js": ""const http = require('http');\
+const fs = require('fs');\
+const path = require('path');\
+\
+// Dummy file\
+fs.writeFileSync('dummy.jpg', 'fake image content');\
+\
+// Login to get token\
+const loginBody = JSON.stringify({\
+  name: \\"Andhika\\",\
+  class: \\"XI-RPL\\",\
+  attendance_number: 5,\
+  nis: \\"20300005\\"\
+});\
+\
+const reqLogin = http.request({\
+  hostname: 'localhost',\
+  port: 3000,\
+  path: '/api/auth/login',\
+  method: 'POST',\
+  headers: {\
+    'Content-Type': 'application/json',\
+    'Content-Length': Buffer.byteLength(loginBody)\
+  }\
+}, res => {\
+  let d = '';\
+  res.on('data', c => d += c);\
+  res.on('end', () => {\
+    const response = JSON.parse(d);\
+    const token = response.data.token;\
+    console.log('Got token:', token.substring(0, 20) + '...');\
+    \
+    // Now POST multipart to /api/attendance/face\
+    const boundary = '----WebKitFormBoundary7MA4YWxkTrZu0gW';\
+    const body = `--${boundary}\\\\r\\\
+Content-Disposition: form-data; name=\\"latitude\\"\\\\r\\\
+\\\\r\\\
+-6.255807\\\\r\\\
+--${boundary}\\\\r\\\
+Content-Disposition: form-data; name=\\"longitude\\"\\\\r\\\
+\\\\r\\\
+106.869847\\\\r\\\
+--${boundary}\\\\r\\\
+Content-Disposition: form-data; name=\\"face_image\\"; filename=\\"dummy.jpg\\"\\\\r\\\
+Content-Type: image/jpeg\\\\r\\\
+\\\\r\\\
+fake image content\\\\r\\\
+--${boundary}--\\\\r\\\
+`;\
+    \
+    const reqUpload = http.request({\
+      hostname: 'localhost',\
+      port: 3000,\
+      path: '/api/attendance/face',\
+      method: 'POST',\
+      headers: {\
+        'Authorization': `Bearer ${token}`,\
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,\
+        'Content-Length': Buffer.byteLength(body)\
+      }\
+    }, resUp => {\
+      let dUp = '';\
+      resUp.on('data', c => dUp += c);\
+      resUp.on('end', () => {\
+        console.log('Upload Status:', resUp.statusCode);\
+        console.log('Upload Response:', dUp);\
+        process.exit(0);\
+      });\
+    });\
+    \
+    reqUpload.on('error', e => {\
+      console.log('Upload error:', e.message);\
+      process.exit(1);\
+    });\
+    \
+    reqUpload.write(
+<truncated 158 bytes>",
+  "d:/andx/andx/lib/app/modules/face_register/controllers/face_register_controller.dart": ""import 'package:camera/camera.dart';\
+import 'package:dio/dio.dart';\
+import 'package:flutter/material.dart';\
+import 'package:get/get.dart' hide FormData, MultipartFile;\
+import '../../../data/providers/api_service.dart';\
+\
+class FaceRegisterController extends GetxController {\
+  final ApiService _apiService = ApiService();\
+\
+  CameraController? cameraController;\
+  var isCameraInitialized = false.obs;\
+  var isLoading = false.obs;\
+  var statusMessage = \\"Arahkan wajah ke dalam area, lalu klik DAFTAR\\".obs;\
+\
+  @override\
+  void onInit() {\
+    super.onInit();\
+    initCamera();\
+  }\
+\
+  Future<void> initCamera() async {\
+    try {\
+      final cameras = await availableCameras();\
+      if (cameras.isEmpty) {\
+        statusMessage.value = \\"Kamera tidak ditemukan\\";\
+        return;\
+      }\
+      final frontCamera = cameras.firstWhere(\
+        (c) => c.lensDirection == CameraLensDirection.front,\
+        orElse: () => cameras.first,\
+      );\
+      cameraController = CameraController(frontCamera, ResolutionPreset.medium, enableAudio: false);\
+      await cameraController!.initialize();\
+      isCameraInitialized.value = true;\
+      statusMessage.value = \\"Arahkan wajah ke dalam area, lalu klik DAFTAR\\";\
+    } catch (e) {\
+      statusMessage.value = \\"Error Kamera: $e\\";\
+    }\
+  }\
+\
+  Future<void> registerFace() async {\
+    if (isLoading.value) return;\
+    if (cameraController == null || !cameraController!.value.isInitialized) {\
+      Get.snackbar(\\"Error\\", \\"Kamera belum siap\\", backgroundColor: Colors.red, colorText: Colors.white);\
+      return;\
+    }\
+\
+    try {\
+      isLoading.value = true;\
+      statusMessage.value = \\"Mengambil foto wajah...\\";\
+\
+      // 1. Ambil foto dari kamera depan\
+      final picture = await cameraController!.takePicture();\
+\
+      statusMessage.value = \\"Mendaftarkan wajah ke server...\\";\
+\
+      // 2. Kirim foto sebagai multipart ke backend\
+      final formData = FormData.fromMap({\
+        \\"face_image\\": await MultipartFile.fromFile(picture.path, fil
+<truncated 1416 bytes>",
+  "d:/andx/src/controllers/studentcontroller.js": ""'use strict';\
+const studentService = require('../services/studentService');\
+const faceRecognitionService = require('../services/faceRecognitionService');\
+\
+const studentController = {\
+    async registerFace(req, res, next) {\
+        try {\
+            const studentId = req.user.id;\
+\
+            if (!req.file || !req.file.path) {\
+                return res.status(400).json({\
+                    success: false,\
+                    message: 'Foto wajah wajib diunggah untuk registrasi.'\
+                });\
+            }\
+\
+            // Ekstrak embedding nyata dari foto yang diunggah\
+            const embedding = await faceRecognitionService.getEmbeddingFromFile(req.file.path);\
+\
+            if (!embedding) {\
+                return res.status(422).json({\
+                    success: false,\
+                    message: 'Wajah tidak terdeteksi pada foto. Pastikan wajah Anda terlihat jelas dan pencahayaan cukup.'\
+                });\
+            }\
+\
+            const result = await studentService.registerFace(studentId, embedding);\
+            res.status(200).json({\
+                success: true,\
+                message: 'Registrasi wajah berhasil.',\
+                data: { face_registered: result.face_registered }\
+            });\
+        } catch (err) {\
+            next(err);\
+        }\
+    },\
+\
+    async getAll(req, res, next) {\
+        try {\
+            const result = await studentService.getAllStudents(req.query);\
+            res.status(200).json({ success: true, data: result });\
+        } catch (err) {\
+            next(err);\
+        }\
+    },\
+\
+    async create(req, res, next) {\
+        try {\
+            const result = await studentService.registerStudent(req.body);\
+            res.status(201).json({ success: true, data: result });\
+        } catch (err) {\
+            next(err);\
+        }\
+    },\
+\
+    async delete(req, res, next) {\
+        try {\
+            const { id } = req.params;\
+            await studentService.deleteStudent(id);\
+            res.status(200).json(
+<truncated 168 bytes>",
+  "d:/andx/src/routes/profileroutes.js": "'use strict';
+const express = require('express');
+const router = express.Router();
+const authMiddleware = require('../middleware/authMiddleware');
+const studentRepository = require('../repositories/studentRepository');
+const teacherRepository = require('../repositories/teacherRepository');
+
+// Always fetch fresh data from DB so face_registered is always accurate
+router.get('/', authMiddleware, async (req, res) => {
+    try {
+        let user;
+        if (req.user.role === 'siswa') {
+            user = await studentRepository.findById(req.user.id);
+        } else {
+            user = await teacherRepository.findById(req.user.id);
+        }
+
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        // Return only safe fields (don't expose face_embedding vector)
+        res.status(200).json({
+            success: true,
+            data: {
+                id: user.id,
+                name: user.name,
+                role: user.role,
+                nis: user.nis || null,
+                class: user.class || user.class_assigned || null,
+                face_registered: user.face_registered || false,
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, message: 'Gagal mengambil profil.' });
+    }
+});
+
+module.exports = router;
+",
+  "d:/andx/src/config/holidays.js": "'use strict';
+
+// Daftar hari libur berdasarkan API tahun 2026
+const holidays2026 = {
+    "2026-12-25": "Hari Raya Natal",
+    "2026-10-31": "Hari Saraswati",
+    "2026-08-25": "Maulid Nabi Muhammad SAW",
+    "2026-08-17": "Hari Proklamasi Kemerdekaan RI",
+    "2026-06-27": "Hari Raya Kuningan",
+    "2026-06-18": "Umanis Galungan",
+    "2026-06-17": "Hari Raya Galungan",
+    "2026-06-16": "Tahun Baru Islam 1448 Hijriyah",
+    // 2026-06-16 is also Penampahan Galungan, we just use the first matching name
+    "2026-06-01": "Hari Lahirnya Pancasila",
+    "2026-05-31": "Hari Raya Waisak 2570",
+    "2026-05-27": "Hari Raya Idul Adha 1447 Hijriyah",
+    "2026-05-14": "Kenaikan Isa Al Masih",
+    "2026-05-01": "Hari Buruh Internasional",
+    "2026-04-04": "Hari Saraswati",
+    "2026-04-03": "Wafat Isa Al Masih",
+    "2026-03-21": "Hari Raya Idul Fitri 1447 Hijriyah",
+    "2026-03-20": "Hari Raya Idul Fitri 1447 Hijriyah",
+    "2026-03-19": "Hari Raya Nyepi",
+    "2026-02-17": "Tahun Baru Imlek 2577 Kongzili",
+    "2026-01-17": "Hari Siwa Ratri",
+    "2026-01-16": "Isra Mikraj Nabi Muhammad SAW",
+    "2026-01-01": "Tahun Baru Masehi"
+};
+
+module.exports = holidays2026;
+",
+  "d:/andx/src/repositories/settingsrepository.js": "'use strict';
+const { firestore } = require('../database/db');
+const db = firestore;
+
+const settingsRepository = {
+    async getSystemStatus() {
+        try {
+            const docRef = db.collection('settings').doc('system_status');
+            const docSnap = await docRef.get();
+            
+            if (!docSnap.exists) {
+                // Return default values if doc does not exist
+                return {
+                    is_active: true,
+                    inactive_reason: ''
+                };
+            }
+            
+            const data = docSnap.data();
+            return {
+                is_active: data.is_active !== false, // defaults to true
+                inactive_reason: data.inactive_reason || 'Sistem sedang dinonaktifkan.'
+            };
+        } catch (error) {
+            console.error('Error fetching system status:', error);
+            // Fallback to active to avoid locking out accidentally
+            return {
+                is_active: true,
+                inactive_reason: ''
+            };
+        }
+    },
+
+    async updateSystemStatus(isActive, reason) {
+        const docRef = db.collection('settings').doc('system_status');
+        await docRef.set({
+            is_active: isActive,
+            inactive_reason: reason || '',
+            updated_at: new Date()
+        }, { merge: true });
+        
+        return { is_active: isActive, inactive_reason: reason };
+    }
+};
+
+module.exports = settingsRepository;",
+  "d:/andx/src/controllers/settingscontroller.js": "'use strict';
+const settingsRepository = require('../repositories/settingsRepository');
+
+const settingsController = {
+    async getStatus(req, res, next) {
+        try {
+            const status = await settingsRepository.getSystemStatus();
+            res.status(200).json({ success: true, data: status });
+        } catch (err) {
+            next(err);
+        }
+    },
+
+    async updateStatus(req, res, next) {
+        try {
+            const { is_active, inactive_reason } = req.body;
+            
+            // Validate inputs
+            if (typeof is_active !== 'boolean') {
+                return res.status(400).json({ success: false, message: 'is_active must be a boolean' });
+            }
+
+            const updatedStatus = await settingsRepository.updateSystemStatus(is_active, inactive_reason);
+            
+            res.status(200).json({ 
+                success: true, 
+                message: 'Status sistem berhasil diperbarui',
+                data: updatedStatus
+            });
+        } catch (err) {
+            next(err);
+        }
+    }
+};
+
+module.exports = settingsController;",
+  "d:/andx/src/routes/settingsroutes.js": "'use strict';
+const express = require('express');
+const router = express.Router();
+const settingsController = require('../controllers/settingsController');
+const authMiddleware = require('../middleware/authMiddleware');
+const { requireStaff } = require('../middleware/roleMiddleware');
+
+// Get system status (Public or Authenticated)
+router.get('/status', settingsController.getStatus);
+
+// Update system status (Admin only)
+router.post('/status', authMiddleware, requireStaff, settingsController.updateStatus);
+
+module.exports = router;",
+  "d:/andx/andx/lib/app/services/notification_service.dart": ""import 'package:flutter_local_notifications/flutter_local_notifications.dart';\
+import 'package:timezone/data/latest_all.dart' as tz;\
+import 'package:timezone/timezone.dart' as tz;\
+import 'package:flutter_timezone/flutter_timezone.dart';\
+\
+class NotificationService {\
+  static final NotificationService _instance = NotificationService._internal();\
+  factory NotificationService() => _instance;\
+  NotificationService._internal();\
+\
+  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();\
+\
+  Future<void> init() async {\
+    // Inisialisasi Timezone\
+    tz.initializeTimeZones();\
+    final String timeZoneName = await FlutterTimezone.getLocalTimezone();\
+    tz.setLocalLocation(tz.getLocation(timeZoneName));\
+\
+    // Pengaturan Android\
+    const AndroidInitializationSettings initializationSettingsAndroid =\
+        AndroidInitializationSettings('@mipmap/ic_launcher');\
+\
+    const InitializationSettings initializationSettings = InitializationSettings(\
+      android: initializationSettingsAndroid,\
+    );\
+\
+    await flutterLocalNotificationsPlugin.initialize(\
+      initializationSettings,\
+      onDidReceiveNotificationResponse: (NotificationResponse notificationResponse) async {\
+        // Aksi ketika notifikasi diklik, jika diperlukan bisa diarahkan ke dashboard\
+      },\
+    );\
+\
+    // Minta Izin untuk Android 13+\
+    await flutterLocalNotificationsPlugin\
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()\
+        ?.requestNotificationsPermission();\
+    \
+    await flutterLocalNotificationsPlugin\
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()\
+        ?.requestExactAlarmsPermission();\
+  }\
+\
+  // Notifikasi Detail\
+  NotificationDetails _notificationDetails() {\
+    return const NotificationDetails(\
+      android: AndroidNotificationDetails(\
+        'attendance_reminders',\
+        'Pengingat Absensi',\
+        channelDescription: 'Notifikasi untuk mengingatkan 
+<truncated 5085 bytes>",
+  "d:/andx/restore.js": ""const fs = require('fs');\
+const readline = require('readline');\
+const path = require('path');\
+\
+function parseDoubleEncoded(val) {\
+    if (typeof val === 'string' && val.startsWith('\\"')) {\
+        try {\
+            let first = JSON.parse(val);\
+            if (typeof first === 'string') {\
+                return first;\
+            }\
+            return first;\
+        } catch(e) {\
+            return val;\
+        }\
+    }\
+    return val;\
+}\
+\
+async function restore() {\
+    const logPath = 'C:\\\\\\\\Users\\\\\\\\LENOVO\\\\\\\\.gemini\\\\\\\\antigravity-ide\\\\\\\\brain\\\\\\\\9843c8a9-b847-459a-80b6-b804da5fe5d0\\\\\\\\.system_generated\\\\\\\\logs\\\\\\\\transcript.jsonl';\
+    const fileStates = {}; // filePath -> content string\
+\
+    const fileStream = fs.createReadStream(logPath);\
+    const rl = readline.createInterface({\
+        input: fileStream,\
+        crlfDelay: Infinity\
+    });\
+\
+    for await (const line of rl) {\
+        try {\
+            const step = JSON.parse(line);\
+            \
+            if (step.tool_calls) {\
+                for (const call of step.tool_calls) {\
+                    if (call.name === 'write_to_file') {\
+                        const args = call.args;\
+                        const targetFile = parseDoubleEncoded(args.TargetFile);\
+                        if (targetFile && parseDoubleEncoded(args.IsArtifact) !== true && parseDoubleEncoded(args.IsArtifact) !== 'true') {\
+                            let f = targetFile.replace(/\\\\\\\\/g, '/').toLowerCase();\
+                            fileStates[f] = parseDoubleEncoded(args.CodeContent);\
+                        }\
+                    }\
+                    else if (call.name === 'replace_file_content') {\
+                        const args = call.args;\
+                        const targetFile = parseDoubleEncoded(args.TargetFile);\
+                        if (targetFile) {\
+                            let f = targetFile.replace(/\\\\\\\\/g, '/').toLowerCase();\
+                            if (fileStates[f]) {\
+                                fileS
+<truncated 2676 bytes>",
+  "d:/andx/restore_all.js": ""const fs = require('fs');\
+const readline = require('readline');\
+const path = require('path');\
+\
+function parseDoubleEncoded(val) {\
+    if (typeof val === 'string' && val.startsWith('\\"')) {\
+        try {\
+            let first = JSON.parse(val);\
+            if (typeof first === 'string') {\
+                return first;\
+            }\
+            return first;\
+        } catch(e) {\
+            return val;\
+        }\
+    }\
+    return val;\
+}\
+\
+async function restoreFromLog(logPath, fileStates) {\
+    if (!fs.existsSync(logPath)) return;\
+    \
+    const fileStream = fs.createReadStream(logPath);\
+    const rl = readline.createInterface({\
+        input: fileStream,\
+        crlfDelay: Infinity\
+    });\
+\
+    for await (const line of rl) {\
+        try {\
+            const step = JSON.parse(line);\
+            \
+            if (step.tool_calls) {\
+                for (const call of step.tool_calls) {\
+                    if (call.name === 'write_to_file') {\
+                        const args = call.args;\
+                        const targetFile = parseDoubleEncoded(args.TargetFile);\
+                        if (targetFile && parseDoubleEncoded(args.IsArtifact) !== true && parseDoubleEncoded(args.IsArtifact) !== 'true') {\
+                            let f = targetFile.replace(/\\\\\\\\/g, '/').toLowerCase();\
+                            fileStates[f] = parseDoubleEncoded(args.CodeContent);\
+                        }\
+                    }\
+                    else if (call.name === 'replace_file_content') {\
+                        const args = call.args;\
+                        const targetFile = parseDoubleEncoded(args.TargetFile);\
+                        if (targetFile) {\
+                            let f = targetFile.replace(/\\\\\\\\/g, '/').toLowerCase();\
+                            if (fileStates[f]) {\
+                                fileStates[f] = fileStates[f].replace(parseDoubleEncoded(args.TargetContent), parseDoubleEncoded(args.ReplacementContent));\
+                            }\
+         
+<truncated 3112 bytes>"
+}
