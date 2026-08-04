@@ -1,0 +1,63 @@
+# Node.js & Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json (optional, remove if you want to track package-lock)
+
+# Environment & Secret Credentials (IMPORTANT)
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+*.pem
+*-firebase-adminsdk-*.json
+
+# Generated Uploads & QR Codes
+uploads/*
+!uploads/.gitkeep
+qrcodes/*
+!qrcodes/.gitkeep
+
+# Python & Face Service
+python-face-service/__pycache__/
+python-face-service/models/*.onnx
+python-face-service/.venv/
+python-face-service/env/
+python-face-service/venv/
+*.pyc
+*.pyo
+*.pyd
+
+# Flutter / Dart App (andx/)
+andx/.dart_tool/
+andx/.flutter-plugins
+andx/.flutter-plugins-dependencies
+andx/.pub-cache/
+andx/.pub/
+andx/build/
+andx/android/.gradle/
+andx/android/app/build/
+andx/android/app/debug/
+andx/android/app/profile/
+andx/android/app/release/
+andx/windows/flutter/ephemeral/
+
+# IDE, Editors & OS Files
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.bak
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary Restores & Local Debug Files
+restored_files.json
+restored_files_all.json
+flutter_*.log
