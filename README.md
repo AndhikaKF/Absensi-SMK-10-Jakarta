@@ -1,10 +1,10 @@
-# 🏫 Sistem Absensi Sekolah - SMKN 10 Jakarta (ANDX)
+#  Sistem Absensi Sekolah - SMKN 10 Jakarta (ANDX)
 
 Aplikasi absensi sekolah modern menggunakan pemindaian wajah (*Face Scan* dengan AI) dan Kode QR (*QR Code*), yang terbagi menjadi aplikasi Mobile untuk Siswa dan Desktop untuk Admin/Guru.
 
 ---
 
-## 🏗️ Arsitektur Proyek
+##  Arsitektur Proyek
 
 Sistem ini terdiri dari tiga komponen utama:
 1. **Node.js Backend REST API** (Folder `src/`) — Menggunakan Express, Firebase Firestore, Firebase Cloud Storage, dan database terintegrasi.
@@ -15,7 +15,7 @@ Sistem ini terdiri dari tiga komponen utama:
 
 ---
 
-## 🚀 Cara Menjalankan Development
+##  Cara Menjalankan Development
 
 ### 1. Prasyarat (Prerequisites)
 Pastikan komputer Anda sudah terinstal:
@@ -40,7 +40,7 @@ Pastikan komputer Anda sudah terinstal:
 
 ---
 
-## 🔒 Fitur Keamanan Kehadiran
+##  Fitur Keamanan Kehadiran
 - **Geofencing GPS**: Mencegah absen di luar radius lingkungan SMKN 10 Jakarta.
 - **Validasi Pose Wajah (Anti-Spam)**: Kamera mendeteksi dan memastikan wajah tampak depan penuh (tidak diterima jika tampak samping/belakang).
 - **Seleksi Wajah Terdekat**: Otomatis memilih wajah orang terdekat dari layar kamera jika berada di keramaian.
