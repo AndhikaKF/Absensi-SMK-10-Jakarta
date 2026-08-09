@@ -98,6 +98,6 @@ class DashboardController extends GetxController {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     await _notificationService.cancelAllNotifications();
-    Get.offAllNamed('/role');
+    Get.offAllNamed('/login');
   }
 }

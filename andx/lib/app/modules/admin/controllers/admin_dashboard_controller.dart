@@ -184,7 +184,7 @@ class AdminDashboardController extends GetxController {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     await _notifService.cancelAllNotifications();
-    Get.offAllNamed('/role');
+    Get.offAllNamed('/admin-login');
   }
 
   @override
